@@ -1,12 +1,13 @@
 /* ============================================================
-   APP LOGIC — FICHA DE ARSENAL (Deus da Guerra)
+   APP LOGIC v2 — FICHA DE ARSENAL (Deus da Guerra)
    ============================================================ */
 
 (() => {
-  const STORAGE_KEY = 'ficha_arsenal_deus_da_guerra_v1';
+  const STORAGE_KEY = 'ficha_arsenal_deus_da_guerra_v2';
 
   let state = loadState();
   let activeCatalogTab = 'iniciais';
+  let acquiredCollapsed = false;
   let diceHistoryList = [];
   let toastTimer = null;
 
@@ -26,7 +27,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // ignore storage quota errors
+      // ignore quota errors
     }
   }
 
@@ -53,18 +54,32 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  function getEquippedItems() {
+    return state.items.filter((i) => i.acquired && i.location === 'equipped');
+  }
+
+  function getAlgibeiraItems() {
+    return state.items.filter((i) => i.acquired && i.location === 'algibeira');
+  }
+
+  function hasSpellBoost() {
+    return getEquippedItems().some((i) => i.boostsSpells);
   }
 
   function getEffectiveStats() {
     let bonusForca = 0;
     let bonusHabilidade = 0;
+    let bonusPvMax = 0;
+    let bonusPmMax = 0;
 
-    for (const item of state.items) {
-      if (item.location === 'equipped') {
-        bonusForca += Number(item.bonusForca) || 0;
-        bonusHabilidade += Number(item.bonusHabilidade) || 0;
-      }
+    for (const item of getEquippedItems()) {
+      bonusForca += Number(item.bonusForca) || 0;
+      bonusHabilidade += Number(item.bonusHabilidade) || 0;
+      bonusPvMax += Number(item.bonusPvMax) || 0;
+      bonusPmMax += Number(item.bonusPmMax) || 0;
     }
 
     for (const b of state.bonuses) {
@@ -77,7 +92,11 @@
       forcaTotal: (Number(state.forca) || 0) + bonusForca,
       forcaMod: bonusForca,
       habilidadeTotal: (Number(state.habilidade) || 0) + bonusHabilidade,
-      habilidadeMod: bonusHabilidade
+      habilidadeMod: bonusHabilidade,
+      pvMaxTotal: (Number(state.pvMax) || 0) + bonusPvMax,
+      pvMaxMod: bonusPvMax,
+      pmMaxTotal: (Number(state.pmMax) || 0) + bonusPmMax,
+      pmMaxMod: bonusPmMax
     };
   }
 
@@ -93,23 +112,41 @@
     renderVitals();
     renderAttributes();
     renderEssential();
+    renderSpells();
     renderInventory();
+    renderAcquired();
     renderBonuses();
     renderRef();
     renderCatalog();
   }
 
   function renderVitals() {
+    const eff = getEffectiveStats();
+
     $('inputPvMax').value = state.pvMax;
     $('inputPvCurrent').value = state.pvCurrent;
-    $('displayPvMax').textContent = state.pvMax;
-    const pvPct = state.pvMax > 0 ? clamp((state.pvCurrent / state.pvMax) * 100, 0, 100) : 0;
+    $('displayPvMax').textContent = eff.pvMaxTotal;
+    const pvTag = $('pvBonusTag');
+    if (eff.pvMaxMod > 0) {
+      pvTag.textContent = `+${eff.pvMaxMod} item`;
+      pvTag.hidden = false;
+    } else {
+      pvTag.hidden = true;
+    }
+    const pvPct = eff.pvMaxTotal > 0 ? clamp((state.pvCurrent / eff.pvMaxTotal) * 100, 0, 100) : 0;
     $('pvBar').style.width = `${pvPct}%`;
 
     $('inputPmMax').value = state.pmMax;
     $('inputPmCurrent').value = state.pmCurrent;
-    $('displayPmMax').textContent = state.pmMax;
-    const pmPct = state.pmMax > 0 ? clamp((state.pmCurrent / state.pmMax) * 100, 0, 100) : 0;
+    $('displayPmMax').textContent = eff.pmMaxTotal;
+    const pmTag = $('pmBonusTag');
+    if (eff.pmMaxMod > 0) {
+      pmTag.textContent = `+${eff.pmMaxMod} item`;
+      pmTag.hidden = false;
+    } else {
+      pmTag.hidden = true;
+    }
+    const pmPct = eff.pmMaxTotal > 0 ? clamp((state.pmCurrent / eff.pmMaxTotal) * 100, 0, 100) : 0;
     $('pmBar').style.width = `${pmPct}%`;
   }
 
@@ -140,48 +177,70 @@
   function renderEssential() {
     const list = $('essentialList');
     list.innerHTML = state.essential.map((eq) => `
-      <li class="essential-item" data-essential-key="${escapeHtml(eq.key)}">
+      <li class="essential-item">
         <div class="essential-info">
           <div class="essential-name">${escapeHtml(eq.name)}</div>
-          <div class="essential-note">${escapeHtml(eq.note || 'Toque para anotar detalhes')}</div>
+          <div class="essential-note">${escapeHtml(eq.effect || '')}</div>
         </div>
-        <span class="essential-edit-icon" aria-hidden="true">✏️</span>
+        ${eq.actionLabel ? `<button type="button" class="essential-action-btn" data-essential-use="${escapeHtml(eq.key)}">${escapeHtml(eq.actionLabel)}</button>` : ''}
       </li>
     `).join('');
   }
 
+  function renderSpells() {
+    const boost = hasSpellBoost() ? 1 : 0;
+    $('spellBoostBadge').hidden = !boost;
+
+    const used = state.spellsUsedThisCombat || [];
+    $('spellsList').innerHTML = DIVINE_SPELLS.map((sp) => {
+      const val = sp.baseVal + boost;
+      const desc = sp.effectBase.replace('{val}', val);
+      const isUsed = sp.oncePerCombat && used.includes(sp.id);
+
+      return `
+        <div class="spell-row ${isUsed ? 'used-combat' : ''}">
+          <div class="spell-top">
+            <span class="spell-name">${escapeHtml(sp.name)}</span>
+            <span class="tag tag-pm">${sp.pmCost} PM</span>
+          </div>
+          <div class="spell-effect">${escapeHtml(desc)}</div>
+          <button type="button" class="spell-cast-btn" data-cast-spell="${escapeHtml(sp.id)}" ${isUsed ? 'disabled' : ''}>
+            ${isUsed ? '✓ Usada neste combate' : `⚡ Conjurar (${sp.pmCost} PM)`}
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
   function buildItemTagsHtml(item) {
     const tags = [];
-    if (item.pmCost > 0) {
-      tags.push(`<span class="tag tag-pm">${item.pmCost} PM</span>`);
-    }
-    if (item.uses !== null && item.uses !== '' && item.uses !== undefined) {
-      tags.push(`<span class="tag tag-uses">Usos: ${item.uses}</span>`);
-    }
-    if (item.bonusForca) {
-      const s = item.bonusForca > 0 ? '+' : '';
-      tags.push(`<span class="tag tag-bonus">${s}${item.bonusForca} For</span>`);
-    }
-    if (item.bonusHabilidade) {
-      const s = item.bonusHabilidade > 0 ? '+' : '';
-      tags.push(`<span class="tag tag-bonus">${s}${item.bonusHabilidade} Hab</span>`);
-    }
+    if (item.pmCost > 0) tags.push(`<span class="tag tag-pm">${item.pmCost} PM</span>`);
+    if (item.bonusForca) tags.push(`<span class="tag tag-bonus">${item.bonusForca > 0 ? '+' : ''}${item.bonusForca} For</span>`);
+    if (item.bonusHabilidade) tags.push(`<span class="tag tag-bonus">${item.bonusHabilidade > 0 ? '+' : ''}${item.bonusHabilidade} Hab</span>`);
+    if (item.bonusPvMax) tags.push(`<span class="tag tag-uses">+${item.bonusPvMax} PV Máx</span>`);
+    if (item.bonusPmMax) tags.push(`<span class="tag tag-pm">+${item.bonusPmMax} PM Máx</span>`);
     return tags.join('');
   }
 
   function renderInventory() {
-    const equipped = state.items.filter((i) => i.location === 'equipped');
-    const algibeira = state.items.filter((i) => i.location === 'algibeira');
+    const equipped = getEquippedItems();
+    const algibeira = getAlgibeiraItems();
 
-    $('equippedCount').textContent = equipped.length;
-    $('algibeiraCount').textContent = algibeira.length;
+    const eqPill = $('equippedCount');
+    eqPill.textContent = `${equipped.length} / ${MAX_EQUIPPED}`;
+    eqPill.classList.toggle('over-limit', equipped.length > MAX_EQUIPPED);
+
+    const algPill = $('algibeiraCount');
+    algPill.textContent = `${algibeira.length} / ${MAX_ALGIBEIRA}`;
+    algPill.classList.toggle('over-limit', algibeira.length > MAX_ALGIBEIRA);
 
     const eqContainer = $('equippedList');
     if (equipped.length === 0) {
-      eqContainer.innerHTML = `<div class="empty-state">Nenhum item extra equipado. Abra o <strong>Covil &amp; Catálogo</strong> ou toque em <strong>+ Equipar</strong>.</div>`;
+      eqContainer.innerHTML = `<div class="empty-state">Nenhum item incorporado. Toque em <strong>Escolher Itens Iniciais (Covil)</strong> para montar sua ficha.</div>`;
     } else {
       eqContainer.innerHTML = equipped.map((item) => {
-        const canUse = item.pmCost > 0 || (item.uses !== null && item.uses !== undefined);
+        const hasUse = item.pmCost > 0 || item.specialAction === 'pelego';
+        const useLabel = item.specialAction === 'pelego' ? '💚 +2 PV / +2 PM' : `⚡ Usar (${item.pmCost} PM)`;
         return `
           <div class="item-row">
             <div class="item-row-top">
@@ -194,10 +253,10 @@
               </div>
             </div>
             <div class="item-actions">
-              ${canUse ? `<button type="button" class="item-action-btn use-btn" data-item-action="use" data-item-id="${escapeHtml(item.id)}">⚡ Usar</button>` : ''}
+              ${hasUse ? `<button type="button" class="item-action-btn use-btn" data-item-action="use" data-item-id="${escapeHtml(item.id)}">${useLabel}</button>` : ''}
               <button type="button" class="item-action-btn" data-item-action="to-algibeira" data-item-id="${escapeHtml(item.id)}">🎒 Algibeira</button>
               <button type="button" class="item-action-btn" data-item-action="to-covil" data-item-id="${escapeHtml(item.id)}">🏰 Covil</button>
-              <button type="button" class="item-action-btn" data-item-action="edit" data-item-id="${escapeHtml(item.id)}">✏️ Editar</button>
+              <button type="button" class="item-action-btn" data-item-action="edit" data-item-id="${escapeHtml(item.id)}">✏️</button>
             </div>
           </div>
         `;
@@ -206,31 +265,65 @@
 
     const algContainer = $('algibeiraList');
     if (algibeira.length === 0) {
-      algContainer.innerHTML = `<div class="empty-state">Algibeira vazia. Guarde poções, relíquias ou itens do Covil aqui.</div>`;
+      algContainer.innerHTML = `<div class="empty-state">Algibeira vazia. Você pode guardar até 4 itens aqui.</div>`;
     } else {
-      algContainer.innerHTML = algibeira.map((item) => {
-        const canUse = item.pmCost > 0 || (item.uses !== null && item.uses !== undefined);
-        return `
-          <div class="item-row">
-            <div class="item-row-top">
-              <div class="item-main">
-                <div class="item-name-line">
-                  <span class="item-name">${escapeHtml(item.name)}</span>
-                  ${buildItemTagsHtml(item)}
-                </div>
-                ${item.effect ? `<div class="item-effect">${escapeHtml(item.effect)}</div>` : ''}
+      algContainer.innerHTML = algibeira.map((item) => `
+        <div class="item-row">
+          <div class="item-row-top">
+            <div class="item-main">
+              <div class="item-name-line">
+                <span class="item-name">${escapeHtml(item.name)}</span>
+                ${buildItemTagsHtml(item)}
               </div>
-            </div>
-            <div class="item-actions">
-              <button type="button" class="item-action-btn primary" data-item-action="to-equipped" data-item-id="${escapeHtml(item.id)}">⚔️ Equipar</button>
-              ${canUse ? `<button type="button" class="item-action-btn use-btn" data-item-action="use" data-item-id="${escapeHtml(item.id)}">⚡ Usar</button>` : ''}
-              <button type="button" class="item-action-btn" data-item-action="to-covil" data-item-id="${escapeHtml(item.id)}">🏰 Covil</button>
-              <button type="button" class="item-action-btn" data-item-action="edit" data-item-id="${escapeHtml(item.id)}">✏️ Editar</button>
+              ${item.effect ? `<div class="item-effect">${escapeHtml(item.effect)}</div>` : ''}
             </div>
           </div>
-        `;
-      }).join('');
+          <div class="item-actions">
+            <button type="button" class="item-action-btn primary" data-item-action="to-equipped" data-item-id="${escapeHtml(item.id)}">⚔️ Equipar</button>
+            <button type="button" class="item-action-btn" data-item-action="to-covil" data-item-id="${escapeHtml(item.id)}">🏰 Covil</button>
+            <button type="button" class="item-action-btn" data-item-action="edit" data-item-id="${escapeHtml(item.id)}">✏️</button>
+          </div>
+        </div>
+      `).join('');
     }
+  }
+
+  function renderAcquired() {
+    const acquiredItems = state.items.filter((i) => i.origin === 'adquirido');
+    const unlockedCount = acquiredItems.filter((i) => i.acquired).length;
+    $('acquiredCount').textContent = `${unlockedCount} / ${acquiredItems.length}`;
+
+    const list = $('acquiredList');
+    list.classList.toggle('collapsed', acquiredCollapsed);
+    $('btnToggleAcquired').textContent = acquiredCollapsed ? 'Expandir' : 'Recolher';
+
+    const locBadge = {
+      equipped: '<span class="tag tag-bonus">⚔️ Equipado</span>',
+      algibeira: '<span class="tag tag-pm">🎒 Algibeira</span>',
+      covil: '<span class="tag tag-origin">🏰 No Covil</span>'
+    };
+
+    list.innerHTML = acquiredItems.map((item) => `
+      <div class="acquired-row ${item.acquired ? 'is-acquired' : ''}">
+        <label class="acquired-main">
+          <input type="checkbox" class="acquired-checkbox" data-toggle-acquired="${escapeHtml(item.id)}" ${item.acquired ? 'checked' : ''} />
+          <div class="acquired-info">
+            <div class="item-name-line">
+              <span class="item-name">${escapeHtml(item.name)}</span>
+              ${item.acquired ? (locBadge[item.location] || '') : ''}
+            </div>
+            ${item.effect ? `<div class="item-effect">${escapeHtml(item.effect)}</div>` : ''}
+          </div>
+        </label>
+        ${item.acquired ? `
+          <div class="acquired-actions">
+            ${item.location !== 'equipped' ? `<button type="button" class="item-action-btn primary" data-item-action="to-equipped" data-item-id="${escapeHtml(item.id)}">⚔️ Equipar</button>` : ''}
+            ${item.location !== 'algibeira' ? `<button type="button" class="item-action-btn" data-item-action="to-algibeira" data-item-id="${escapeHtml(item.id)}">🎒 Algibeira</button>` : ''}
+            ${item.location !== 'covil' ? `<button type="button" class="item-action-btn" data-item-action="to-covil" data-item-id="${escapeHtml(item.id)}">🏰 Covil</button>` : ''}
+          </div>
+        ` : ''}
+      </div>
+    `).join('');
   }
 
   function renderCatalog() {
@@ -242,51 +335,40 @@
         return false;
       }
       if (activeCatalogTab === 'iniciais') {
-        return item.origin === 'inicial' && item.location !== 'locked';
+        return item.origin === 'inicial';
       }
-      if (activeCatalogTab === 'desbloqueaveis') {
-        return item.origin === 'adquirido' || item.location === 'locked';
-      }
-      return true;
+      return item.origin === 'adquirido' && item.acquired;
     });
 
     if (filtered.length === 0) {
-      container.innerHTML = `<div class="empty-state">Nenhum item encontrado nesta categoria. Toque em <strong>+ Novo</strong> para cadastrar itens do seu livro.</div>`;
+      container.innerHTML = activeCatalogTab === 'adquiridos'
+        ? `<div class="empty-state">Nenhum Item Adquirido marcado ainda. Marque a caixinha (☐) na seção <strong>Itens Adquiridos</strong> quando encontrar um no livro!</div>`
+        : `<div class="empty-state">Nenhum item encontrado.</div>`;
       return;
     }
 
     const locLabels = {
       equipped: '⚔️ Equipado',
-      algibeira: '🎒 Na Algibeira',
-      covil: '🏰 No Covil',
-      locked: '🔒 Bloqueado'
+      algibeira: '🎒 Algibeira',
+      covil: '🏰 Covil'
     };
 
-    container.innerHTML = filtered.map((item) => {
-      const isLocked = item.location === 'locked';
-      return `
-        <div class="catalog-card ${isLocked ? 'locked-card' : ''}">
-          <div class="item-name-line">
-            <span class="item-name">${escapeHtml(item.name)}</span>
-            <span class="tag tag-origin">${locLabels[item.location] || ''}</span>
-            ${buildItemTagsHtml(item)}
-          </div>
-          ${item.effect ? `<div class="item-effect">${escapeHtml(item.effect)}</div>` : ''}
-          <div class="item-actions">
-            ${isLocked ? `
-              <button type="button" class="item-action-btn primary" data-item-action="unlock-algibeira" data-item-id="${escapeHtml(item.id)}">🔓 Adquirir (Algibeira)</button>
-              <button type="button" class="item-action-btn" data-item-action="unlock-equipped" data-item-id="${escapeHtml(item.id)}">🔓 Adquirir &amp; Equipar</button>
-            ` : `
-              ${item.location !== 'equipped' ? `<button type="button" class="item-action-btn primary" data-item-action="to-equipped" data-item-id="${escapeHtml(item.id)}">⚔️ Equipar</button>` : ''}
-              ${item.location !== 'algibeira' ? `<button type="button" class="item-action-btn" data-item-action="to-algibeira" data-item-id="${escapeHtml(item.id)}">🎒 Algibeira</button>` : ''}
-              ${item.location !== 'covil' ? `<button type="button" class="item-action-btn" data-item-action="to-covil" data-item-id="${escapeHtml(item.id)}">🏰 Covil</button>` : ''}
-              ${item.origin === 'adquirido' ? `<button type="button" class="item-action-btn" data-item-action="lock" data-item-id="${escapeHtml(item.id)}">🔒 Bloquear</button>` : ''}
-            `}
-            <button type="button" class="item-action-btn" data-item-action="edit" data-item-id="${escapeHtml(item.id)}">✏️</button>
-          </div>
+    container.innerHTML = filtered.map((item) => `
+      <div class="catalog-card">
+        <div class="item-name-line">
+          <span class="item-name">${escapeHtml(item.name)}</span>
+          <span class="tag tag-origin">${locLabels[item.location] || ''}</span>
+          ${buildItemTagsHtml(item)}
         </div>
-      `;
-    }).join('');
+        ${item.effect ? `<div class="item-effect">${escapeHtml(item.effect)}</div>` : ''}
+        <div class="item-actions">
+          ${item.location !== 'equipped' ? `<button type="button" class="item-action-btn primary" data-item-action="to-equipped" data-item-id="${escapeHtml(item.id)}">⚔️ Equipar</button>` : ''}
+          ${item.location !== 'algibeira' ? `<button type="button" class="item-action-btn" data-item-action="to-algibeira" data-item-id="${escapeHtml(item.id)}">🎒 Algibeira</button>` : ''}
+          ${item.location !== 'covil' ? `<button type="button" class="item-action-btn" data-item-action="to-covil" data-item-id="${escapeHtml(item.id)}">🏰 Covil</button>` : ''}
+          <button type="button" class="item-action-btn" data-item-action="edit" data-item-id="${escapeHtml(item.id)}">✏️</button>
+        </div>
+      </div>
+    `).join('');
   }
 
   function renderBonuses() {
@@ -294,7 +376,7 @@
     const container = $('bonusList');
 
     if (state.bonuses.length === 0) {
-      container.innerHTML = `<div class="empty-state">Nenhum bônus anotado. Registre aqui bênçãos, penalidades ou bônus permanentes de jornada.</div>`;
+      container.innerHTML = `<div class="empty-state">Nenhum bônus anotado.</div>`;
       return;
     }
 
@@ -335,6 +417,12 @@
     `).join('');
   }
 
+  function renderTacticsLegend() {
+    $('tacticsLegend').innerHTML = TACTIC_ICONS.map((t) => `
+      <div class="tactic-pill"><span>${t.icon}</span><span>${escapeHtml(t.label)}</span></div>
+    `).join('');
+  }
+
   // ---------- Modal Control ----------
   function openModal(id) {
     $(id).hidden = false;
@@ -345,6 +433,85 @@
     $(id).hidden = true;
     const anyOpen = Array.from(document.querySelectorAll('.modal-backdrop')).some((m) => !m.hidden);
     if (!anyOpen) document.body.style.overflow = '';
+  }
+
+  // ---------- Spells & Combat Actions ----------
+  function castSpell(spellId) {
+    const sp = DIVINE_SPELLS.find((s) => s.id === spellId);
+    if (!sp) return;
+
+    if (state.pmCurrent < sp.pmCost) {
+      showToast(`⚠️ PM insuficiente (precisa de ${sp.pmCost} PM).`);
+      return;
+    }
+
+    const boost = hasSpellBoost() ? 1 : 0;
+    const val = sp.baseVal + boost;
+    state.pmCurrent -= sp.pmCost;
+
+    if (sp.oncePerCombat) {
+      if (!state.spellsUsedThisCombat) state.spellsUsedThisCombat = [];
+      if (!state.spellsUsedThisCombat.includes(sp.id)) {
+        state.spellsUsedThisCombat.push(sp.id);
+      }
+    }
+
+    if (sp.kind === 'heal') {
+      const eff = getEffectiveStats();
+      state.pvCurrent = Math.min(eff.pvMaxTotal, state.pvCurrent + val);
+      showToast(`✨ Cura conjurada! +${val} PV (-${sp.pmCost} PM)`);
+    } else if (sp.kind === 'buff-forca') {
+      state.bonuses.unshift({
+        id: `bonus-spell-${Date.now()}`,
+        name: `Força Divina (+${val} Força)`,
+        type: 'temporario',
+        attr: 'forca',
+        value: val,
+        active: true
+      });
+      showToast(`✨ Força Divina ativa! +${val} Força até o fim do combate.`);
+    } else if (sp.kind === 'buff') {
+      state.bonuses.unshift({
+        id: `bonus-spell-${Date.now()}`,
+        name: `Sangue de Ferro (-${val} dano recebido)`,
+        type: 'temporario',
+        attr: 'none',
+        value: 0,
+        active: true
+      });
+      showToast(`✨ Sangue de Ferro ativo! Dano reduzido em ${val}.`);
+    } else if (sp.kind === 'damage') {
+      saveState();
+      renderAll();
+      openModal('modalDice');
+      performRoll(`2d6+${val}`, `Soco de Arsenal (2D+${val})`);
+      showToast(`✨ Soco de Arsenal conjurado (-${sp.pmCost} PM)!`);
+      return;
+    }
+
+    saveState();
+    renderAll();
+  }
+
+  function endCombat() {
+    state.spellsUsedThisCombat = [];
+    const removedTemp = state.bonuses.filter((b) => b.type === 'temporario').length;
+    state.bonuses = state.bonuses.filter((b) => b.type !== 'temporario');
+
+    const hasPelego = getEquippedItems().some((i) => i.specialAction === 'pelego');
+    const eff = getEffectiveStats();
+    let msg = '🔄 Fim de combate: magias resetadas';
+    if (removedTemp > 0) msg += ` e ${removedTemp} bônus temp. limpo(s)`;
+
+    if (hasPelego) {
+      state.pvCurrent = Math.min(eff.pvMaxTotal, state.pvCurrent + 2);
+      state.pmCurrent = Math.min(eff.pmMaxTotal, state.pmCurrent + 2);
+      msg += ' · Pelego (+2 PV / +2 PM)!';
+    }
+
+    saveState();
+    renderAll();
+    showToast(msg);
   }
 
   // ---------- Item Actions ----------
@@ -358,58 +525,80 @@
     }
 
     if (action === 'to-equipped') {
+      if (item.location !== 'equipped' && getEquippedItems().length >= MAX_EQUIPPED) {
+        showToast(`⚠️ Armadura cheia (máx. ${MAX_EQUIPPED} itens). Guarde ou mova um item antes.`);
+        return;
+      }
+      item.acquired = true;
       item.location = 'equipped';
-      showToast(`⚔️ ${item.name} equipado!`);
+      showToast(`⚔️ ${item.name} incorporado à Armadura!`);
     } else if (action === 'to-algibeira') {
+      if (item.location !== 'algibeira' && getAlgibeiraItems().length >= MAX_ALGIBEIRA) {
+        showToast(`⚠️ Algibeira cheia (máx. ${MAX_ALGIBEIRA} itens). Mova um item antes.`);
+        return;
+      }
+      item.acquired = true;
       item.location = 'algibeira';
       showToast(`🎒 ${item.name} guardado na Algibeira.`);
     } else if (action === 'to-covil') {
       item.location = 'covil';
       showToast(`🏰 ${item.name} movido para o Covil.`);
-    } else if (action === 'unlock-algibeira') {
-      item.location = 'algibeira';
-      showToast(`🔓 ${item.name} adquirido e colocado na Algibeira!`);
-    } else if (action === 'unlock-equipped') {
-      item.location = 'equipped';
-      showToast(`🔓 ${item.name} adquirido e equipado!`);
-    } else if (action === 'lock') {
-      item.location = 'locked';
-      showToast(`🔒 ${item.name} marcado como bloqueado.`);
     } else if (action === 'use') {
-      if (item.pmCost > 0) {
+      if (item.specialAction === 'pelego') {
+        const eff = getEffectiveStats();
+        state.pvCurrent = Math.min(eff.pvMaxTotal, state.pvCurrent + 2);
+        state.pmCurrent = Math.min(eff.pmMaxTotal, state.pmCurrent + 2);
+        showToast('💚 Pelego do Descanso: +2 PV e +2 PM!');
+      } else if (item.pmCost > 0) {
         if (state.pmCurrent < item.pmCost) {
           showToast(`⚠️ PM insuficiente (precisa de ${item.pmCost} PM).`);
           return;
         }
         state.pmCurrent -= item.pmCost;
+        showToast(`⚡ ${item.name} ativado (-${item.pmCost} PM)!`);
       }
-      if (item.uses !== null && item.uses !== undefined && item.uses !== '') {
-        if (item.uses <= 0) {
-          showToast(`⚠️ ${item.name} sem usos restantes!`);
-          return;
-        }
-        item.uses -= 1;
-      }
-      const msgParts = [`⚡ Usou ${item.name}`];
-      if (item.pmCost > 0) msgParts.push(`(-${item.pmCost} PM)`);
-      if (item.uses !== null && item.uses !== undefined) msgParts.push(`(restam ${item.uses})`);
-      showToast(msgParts.join(' '));
     }
 
     saveState();
     renderAll();
   }
 
-  function openItemForm(item = null, defaultLocation = 'equipped') {
-    $('itemFormTitle').textContent = item ? 'Editar Item' : 'Novo Item do Arsenal';
+  function toggleAcquiredItem(id, checked) {
+    const item = state.items.find((i) => i.id === id);
+    if (!item) return;
+
+    item.acquired = checked;
+    if (checked) {
+      if (getEquippedItems().length < MAX_EQUIPPED) {
+        item.location = 'equipped';
+        showToast(`☑️ ${item.name} adquirido e incorporado à Armadura!`);
+      } else if (getAlgibeiraItems().length < MAX_ALGIBEIRA) {
+        item.location = 'algibeira';
+        showToast(`☑️ ${item.name} adquirido e guardado na Algibeira!`);
+      } else {
+        item.location = 'covil';
+        showToast(`☑️ ${item.name} adquirido! (Inventário cheio — disponível no Covil)`);
+      }
+    } else {
+      item.location = 'covil';
+      showToast(`${item.name} desmarcado.`);
+    }
+
+    saveState();
+    renderAll();
+  }
+
+  function openItemForm(item = null, defaultOrigin = 'inicial', defaultLocation = 'covil') {
+    $('itemFormTitle').textContent = item ? 'Editar Item' : 'Novo Item';
     $('itemId').value = item ? item.id : '';
     $('itemName').value = item ? item.name : '';
+    $('itemOrigin').value = item ? item.origin : defaultOrigin;
     $('itemLocation').value = item ? item.location : defaultLocation;
-    $('itemOrigin').value = item ? item.origin : (defaultLocation === 'locked' ? 'adquirido' : 'inicial');
     $('itemPmCost').value = item && item.pmCost ? item.pmCost : '';
-    $('itemUses').value = item && item.uses !== null && item.uses !== undefined ? item.uses : '';
     $('itemBonusForca').value = item && item.bonusForca ? item.bonusForca : '';
     $('itemBonusHabilidade').value = item && item.bonusHabilidade ? item.bonusHabilidade : '';
+    $('itemBonusPvMax').value = item && item.bonusPvMax ? item.bonusPvMax : '';
+    $('itemBonusPmMax').value = item && item.bonusPmMax ? item.bonusPmMax : '';
     $('itemEffect').value = item ? (item.effect || '') : '';
     $('btnDeleteItem').hidden = !item;
     openModal('modalItemForm');
@@ -434,17 +623,15 @@
     return Math.floor(Math.random() * 6) + 1;
   }
 
-  function performRoll(formula) {
+  function performRoll(formula, customLabel = null) {
     const eff = getEffectiveStats();
-    let dice = [];
+    let count = 1;
+    if (formula.startsWith('4d6')) count = 4;
+    else if (formula.startsWith('2d6')) count = 2;
+
+    const dice = Array.from({ length: count }, () => rollD6());
     let mod = 0;
     let modLabel = '';
-
-    if (formula.startsWith('2d6')) {
-      dice = [rollD6(), rollD6()];
-    } else {
-      dice = [rollD6()];
-    }
 
     if (formula.includes('forca')) {
       mod = eff.forcaTotal;
@@ -452,17 +639,24 @@
     } else if (formula.includes('habilidade')) {
       mod = eff.habilidadeTotal;
       modLabel = ` + Habilidade (${mod})`;
+    } else if (formula.includes('+')) {
+      const num = Number(formula.split('+')[1]);
+      if (!Number.isNaN(num)) {
+        mod = num;
+        modLabel = ` + ${num}`;
+      }
     }
 
     const sumDice = dice.reduce((a, b) => a + b, 0);
     const total = sumDice + mod;
-    const diceStr = dice.length > 1 ? `[${dice.join(' + ')}]` : `[${dice[0]}]`;
+    const diceStr = `[${dice.join(' + ')}]`;
     const detail = `${diceStr}${modLabel}`;
 
     $('diceTotal').textContent = total;
-    $('diceDetail').textContent = detail;
+    $('diceDetail').textContent = customLabel ? `${customLabel}: ${detail}` : detail;
 
-    diceHistoryList.unshift(`${formula.toUpperCase()}: ${total} ${detail}`);
+    const label = customLabel || formula.toUpperCase();
+    diceHistoryList.unshift(`${label}: ${total} ${detail}`);
     diceHistoryList = diceHistoryList.slice(0, 6);
     $('diceHistory').innerHTML = diceHistoryList.map((h) => `<div>• ${escapeHtml(h)}</div>`).join('');
   }
@@ -476,28 +670,31 @@
       applyTheme();
     });
 
+    // Rules modal
+    $('btnRulesModal').addEventListener('click', () => openModal('modalRules'));
+
     // Vitals steppers
     document.querySelectorAll('.step-btn[data-stat]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const stat = btn.dataset.stat;
         const action = btn.dataset.action;
         const delta = Number(btn.dataset.delta || 0);
+        const eff = getEffectiveStats();
 
         if (stat === 'pv') {
           state.pvCurrent = action === 'full'
-            ? state.pvMax
-            : clamp(state.pvCurrent + delta, 0, Math.max(state.pvMax, 999));
+            ? eff.pvMaxTotal
+            : clamp(state.pvCurrent + delta, 0, Math.max(eff.pvMaxTotal, 999));
         } else if (stat === 'pm') {
           state.pmCurrent = action === 'full'
-            ? state.pmMax
-            : clamp(state.pmCurrent + delta, 0, Math.max(state.pmMax, 999));
+            ? eff.pmMaxTotal
+            : clamp(state.pmCurrent + delta, 0, Math.max(eff.pmMaxTotal, 999));
         }
         saveState();
         renderVitals();
       });
     });
 
-    // Vitals direct inputs
     $('inputPvMax').addEventListener('change', (e) => {
       state.pvMax = clamp(e.target.value, 1, 999);
       saveState();
@@ -523,8 +720,7 @@
     document.querySelectorAll('.attr-step').forEach((btn) => {
       btn.addEventListener('click', () => {
         const attr = btn.dataset.attr;
-        const delta = Number(btn.dataset.delta || 0);
-        state[attr] = clamp((Number(state[attr]) || 0) + delta, 0, 99);
+        state[attr] = clamp((Number(state[attr]) || 0) + Number(btn.dataset.delta || 0), 0, 99);
         saveState();
         renderAttributes();
       });
@@ -541,41 +737,41 @@
       renderAttributes();
     });
 
-    // Quick attribute roll buttons
     document.querySelectorAll('.attr-roll-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const attr = btn.dataset.rollAttr;
         openModal('modalDice');
-        performRoll(`2d6+${attr}`);
+        performRoll(`2d6+${btn.dataset.rollAttr}`);
       });
     });
 
-    // Essential equipment notes
+    // Essential Equipment action (Martelo dos Trovões)
     $('essentialList').addEventListener('click', (e) => {
-      const row = e.target.closest('.essential-item');
-      if (!row) return;
-      const eq = state.essential.find((x) => x.key === row.dataset.essentialKey);
-      if (!eq) return;
-      $('essentialKey').value = eq.key;
-      $('essentialModalTitle').textContent = eq.name;
-      $('essentialNotes').value = eq.note || '';
-      openModal('modalEssential');
-    });
-
-    $('btnSaveEssential').addEventListener('click', () => {
-      const key = $('essentialKey').value;
-      const eq = state.essential.find((x) => x.key === key);
-      if (eq) {
-        eq.note = $('essentialNotes').value.trim();
+      const btn = e.target.closest('[data-essential-use]');
+      if (!btn) return;
+      if (btn.dataset.essentialUse === 'martelo') {
+        if (state.pmCurrent < 4) {
+          showToast('⚠️ PM insuficiente (Martelo dos Trovões custa 4 PM).');
+          return;
+        }
+        state.pmCurrent -= 4;
         saveState();
-        renderEssential();
-        showToast('Equipamento essencial atualizado!');
+        renderVitals();
+        openModal('modalDice');
+        performRoll('4d6+forca', 'Martelo dos Trovões (4D + F)');
+        showToast('⚡ Martelo dos Trovões ativado (-4 PM)!');
       }
-      closeModal('modalEssential');
     });
 
-    // Delegated item actions (Equipped, Algibeira, Catalog)
-    ['equippedList', 'algibeiraList', 'catalogList'].forEach((listId) => {
+    // Spells
+    $('spellsList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cast-spell]');
+      if (!btn) return;
+      castSpell(btn.dataset.castSpell);
+    });
+    $('btnEndCombat').addEventListener('click', endCombat);
+
+    // Delegated item actions
+    ['equippedList', 'algibeiraList', 'catalogList', 'acquiredList'].forEach((listId) => {
       $(listId).addEventListener('click', (e) => {
         const btn = e.target.closest('[data-item-action]');
         if (!btn) return;
@@ -583,30 +779,62 @@
       });
     });
 
-    // Add Item buttons
-    $('btnQuickAddItem').addEventListener('click', () => openItemForm(null, 'equipped'));
-    $('btnCatalogAddNew').addEventListener('click', () => {
-      const defLoc = activeCatalogTab === 'desbloqueaveis' ? 'locked' : 'covil';
-      openItemForm(null, defLoc);
+    // Acquired checkboxes & collapse
+    $('acquiredList').addEventListener('change', (e) => {
+      const chk = e.target.closest('[data-toggle-acquired]');
+      if (!chk) return;
+      toggleAcquiredItem(chk.dataset.toggleAcquired, chk.checked);
     });
-    document.querySelectorAll('[data-add-location]').forEach((btn) => {
-      btn.addEventListener('click', () => openItemForm(null, btn.dataset.addLocation));
+    $('btnToggleAcquired').addEventListener('click', () => {
+      acquiredCollapsed = !acquiredCollapsed;
+      renderAcquired();
+    });
+    $('btnAddAcquired').addEventListener('click', () => openItemForm(null, 'adquirido', 'covil'));
+
+    // Open Catalog triggers
+    ['btnOpenCatalog', 'btnChooseForEquipped', 'btnChooseForAlgibeira'].forEach((id) => {
+      $(id).addEventListener('click', () => {
+        renderCatalog();
+        openModal('modalCatalog');
+      });
     });
 
-    // Item Form submit & delete
+    $('btnQuickAddItem').addEventListener('click', () => openItemForm(null, 'inicial', 'equipped'));
+    $('btnCatalogAddNew').addEventListener('click', () => {
+      openItemForm(null, activeCatalogTab === 'adquiridos' ? 'adquirido' : 'inicial', 'covil');
+    });
+
+    // Catalog tabs & search
+    document.querySelectorAll('.tab-btn[data-catalog-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn[data-catalog-tab]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeCatalogTab = btn.dataset.catalogTab;
+        renderCatalog();
+      });
+    });
+    $('catalogSearch').addEventListener('input', renderCatalog);
+
+    // Item form submit & delete
     $('itemForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const id = $('itemId').value;
-      const usesRaw = $('itemUses').value;
+      const origin = $('itemOrigin').value;
+      const location = $('itemLocation').value;
+      const existing = state.items.find((i) => i.id === id);
+
       const payload = {
+        ...(existing || {}),
         id: id || `item-${Date.now()}`,
         name: $('itemName').value.trim(),
-        location: $('itemLocation').value,
-        origin: $('itemOrigin').value,
+        origin,
+        acquired: origin === 'inicial' ? true : (existing ? existing.acquired : location !== 'covil'),
+        location,
         pmCost: Number($('itemPmCost').value) || 0,
-        uses: usesRaw === '' ? null : Number(usesRaw),
         bonusForca: Number($('itemBonusForca').value) || 0,
         bonusHabilidade: Number($('itemBonusHabilidade').value) || 0,
+        bonusPvMax: Number($('itemBonusPvMax').value) || 0,
+        bonusPmMax: Number($('itemBonusPmMax').value) || 0,
         effect: $('itemEffect').value.trim()
       };
 
@@ -637,27 +865,6 @@
         showToast('Item removido.');
       }
     });
-
-    // Catalog Modal
-    $('btnOpenCatalog').addEventListener('click', () => {
-      renderCatalog();
-      openModal('modalCatalog');
-    });
-    $('dockCatalog').addEventListener('click', () => {
-      renderCatalog();
-      openModal('modalCatalog');
-    });
-
-    document.querySelectorAll('.tab-btn[data-catalog-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn[data-catalog-tab]').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        activeCatalogTab = btn.dataset.catalogTab;
-        renderCatalog();
-      });
-    });
-
-    $('catalogSearch').addEventListener('input', renderCatalog);
 
     // Bonuses
     $('btnAddBonus').addEventListener('click', () => openBonusForm(null));
@@ -693,8 +900,7 @@
     });
 
     $('btnDeleteBonus').addEventListener('click', () => {
-      const id = $('bonusId').value;
-      state.bonuses = state.bonuses.filter((b) => b.id !== id);
+      state.bonuses = state.bonuses.filter((b) => b.id !== $('bonusId').value);
       saveState();
       renderAll();
       closeModal('modalBonusForm');
@@ -762,7 +968,6 @@
 
     // Reference Bookmark & Notes
     $('btnRefQuick').addEventListener('click', () => openModal('modalRef'));
-    $('dockRef').addEventListener('click', () => openModal('modalRef'));
 
     $('inputRefNumber').addEventListener('change', (e) => {
       state.refNumber = clamp(e.target.value, 1, 999);
@@ -800,11 +1005,13 @@
     $('btnMenuModal').addEventListener('click', () => openModal('modalMenu'));
 
     $('btnNewRun').addEventListener('click', () => {
-      if (!confirm('Iniciar Nova Jornada? PV e PM serão restaurados, bônus temporários removidos e a Referência voltará para 1 (seus itens desbloqueados serão mantidos).')) {
+      if (!confirm('Iniciar Nova Jornada? PV e PM serão restaurados, bônus temporários removidos e a Ref. voltará para 1 (seus Itens Adquiridos marcados serão mantidos).')) {
         return;
       }
-      state.pvCurrent = state.pvMax;
-      state.pmCurrent = state.pmMax;
+      const eff = getEffectiveStats();
+      state.pvCurrent = eff.pvMaxTotal;
+      state.pmCurrent = eff.pmMaxTotal;
+      state.spellsUsedThisCombat = [];
       state.bonuses = state.bonuses.filter((b) => b.type === 'permanente');
       state.refNumber = 1;
       state.refHistory = [1];
@@ -836,7 +1043,7 @@
           saveState();
           renderAll();
           closeModal('modalMenu');
-          showToast('📥 Backup restaurado com sucesso!');
+          showToast('📥 Backup restaurado!');
         } catch {
           showToast('❌ Arquivo de backup inválido.');
         }
@@ -846,15 +1053,15 @@
     });
 
     $('btnFactoryReset').addEventListener('click', () => {
-      if (!confirm('Tem certeza? Isso apagará todos os itens personalizados, anotações e progresso.')) return;
+      if (!confirm('Tem certeza? Isso apagará todas as alterações e voltará a ficha ao estado inicial.')) return;
       state = createDefaultState();
       saveState();
       renderAll();
       closeModal('modalMenu');
-      showToast('Ficha resetada para o padrão.');
+      showToast('Ficha resetada.');
     });
 
-    // Close modals via X or backdrop tap
+    // Close modals
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
     });
@@ -870,14 +1077,13 @@
         document.querySelectorAll('.dock-btn[data-nav]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         const target = $(`section-${btn.dataset.nav}`);
-        if (target) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
   }
 
   // ---------- Init ----------
+  renderTacticsLegend();
   bindEvents();
   renderAll();
 })();
