@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="parchment">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#26201d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Ficha de Arsenal — Deus da Guerra</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Subtle marbled parchment background texture -->
+  <div class="bg-texture" aria-hidden="true"></div>
+
+  <!-- Top Floating Utility Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btnRefQuick" class="pill-btn ref-pill" type="button" title="Marcador de Referência">
+        <span class="pill-icon">🔖</span>
+        <span>Ref. <strong id="topRefValue">1</strong></span>
+      </button>
+    </div>
+    <div class="topbar-right">
+      <button id="btnThemeToggle" class="icon-btn" type="button" aria-label="Alternar tema Claro/Escuro" title="Alternar tema">
+        <span id="themeIcon">🌙</span>
+      </button>
+      <button id="btnMenuModal" class="icon-btn" type="button" aria-label="Opções da Ficha" title="Opções, Nova Jornada e Backup">
+        ⚙️
+      </button>
+    </div>
+  </header>
+
+  <main class="sheet-container" id="section-ficha">
+    <!-- Sheet Title Banner -->
+    <section class="title-block">
+      <div class="title-eyebrow">DEUS DA GUERRA · LIVRO-JOGO</div>
+      <h1 class="sheet-title">
+        <span class="title-top">FICHA <small>DE</small></span>
+        <span class="title-main">ARSENAL</span>
+      </h1>
+      <div class="ornament-divider" aria-hidden="true">
+        <span></span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+          <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/>
+        </svg>
+        <span></span>
+      </div>
+    </section>
+
+    <!-- PV & PM Row (Inspired by the printed sheet's Shield + Crest banner) -->
+    <section class="vitals-grid" aria-label="Pontos de Vida e Pontos de Mana">
+      <!-- PV Card -->
+      <article class="vital-card vital-pv">
+        <div class="vital-header">
+          <div class="crest-badge pv-shield" title="Toque para editar PV Máximo">
+            <span class="crest-code">PV</span>
+            <input id="inputPvMax" class="crest-max-input" type="number" inputmode="numeric" min="1" max="999" aria-label="PV Máximo" />
+            <span class="crest-sub">MÁX.</span>
+          </div>
+          <div class="vital-current-wrap">
+            <div class="vital-label-row">
+              <span class="vital-label">PONTOS DE VIDA</span>
+              <span class="vital-sub-tag">ATUAIS</span>
+            </div>
+            <div class="vital-value-row">
+              <input id="inputPvCurrent" class="vital-current-input" type="number" inputmode="numeric" min="0" max="999" aria-label="PV Atuais" />
+              <span class="vital-slash">/ <span id="displayPvMax">40</span></span>
+            </div>
+            <div class="progress-track">
+              <div id="pvBar" class="progress-fill pv-fill" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="vital-controls">
+          <button type="button" class="step-btn neg" data-stat="pv" data-delta="-5">-5</button>
+          <button type="button" class="step-btn neg" data-stat="pv" data-delta="-1">-1</button>
+          <button type="button" class="step-btn pos" data-stat="pv" data-delta="1">+1</button>
+          <button type="button" class="step-btn pos" data-stat="pv" data-delta="5">+5</button>
+          <button type="button" class="step-btn full" data-stat="pv" data-action="full" title="Restaurar PV ao máximo">Cheio</button>
+        </div>
+      </article>
+
+      <!-- PM Card -->
+      <article class="vital-card vital-pm">
+        <div class="vital-header">
+          <div class="crest-badge pm-crest" title="Toque para editar PM Máximo">
+            <span class="crest-code">PM</span>
+            <input id="inputPmMax" class="crest-max-input" type="number" inputmode="numeric" min="0" max="999" aria-label="PM Máximo" />
+            <span class="crest-sub">MÁX.</span>
+          </div>
+          <div class="vital-current-wrap">
+            <div class="vital-label-row">
+              <span class="vital-label">PONTOS DE MANA</span>
+              <span class="vital-sub-tag">ATUAIS</span>
+            </div>
+            <div class="vital-value-row">
+              <input id="inputPmCurrent" class="vital-current-input" type="number" inputmode="numeric" min="0" max="999" aria-label="PM Atuais" />
+              <span class="vital-slash">/ <span id="displayPmMax">20</span></span>
+            </div>
+            <div class="progress-track">
+              <div id="pmBar" class="progress-fill pm-fill" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="vital-controls">
+          <button type="button" class="step-btn neg" data-stat="pm" data-delta="-5">-5</button>
+          <button type="button" class="step-btn neg" data-stat="pm" data-delta="-1">-1</button>
+          <button type="button" class="step-btn pos" data-stat="pm" data-delta="1">+1</button>
+          <button type="button" class="step-btn pos" data-stat="pm" data-delta="5">+5</button>
+          <button type="button" class="step-btn full" data-stat="pm" data-action="full" title="Restaurar PM ao máximo">Cheio</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- Attributes + Essential Equipment Row -->
+    <section class="core-grid">
+      <!-- Força & Habilidade -->
+      <div class="attributes-pair">
+        <article class="attr-crest-card">
+          <div class="attr-title">FORÇA</div>
+          <div class="attr-value-box">
+            <button type="button" class="attr-step" data-attr="forca" data-delta="-1" aria-label="Diminuir Força">−</button>
+            <input id="inputForca" class="attr-input" type="number" inputmode="numeric" min="0" max="99" aria-label="Força" />
+            <button type="button" class="attr-step" data-attr="forca" data-delta="1" aria-label="Aumentar Força">+</button>
+          </div>
+          <div id="forcaEffective" class="attr-effective" hidden></div>
+          <button type="button" class="attr-roll-btn" data-roll-attr="forca">🎲 Testar</button>
+        </article>
+
+        <article class="attr-crest-card">
+          <div class="attr-title">HABILIDADE</div>
+          <div class="attr-value-box">
+            <button type="button" class="attr-step" data-attr="habilidade" data-delta="-1" aria-label="Diminuir Habilidade">−</button>
+            <input id="inputHabilidade" class="attr-input" type="number" inputmode="numeric" min="0" max="99" aria-label="Habilidade" />
+            <button type="button" class="attr-step" data-attr="habilidade" data-delta="1" aria-label="Aumentar Habilidade">+</button>
+          </div>
+          <div id="habilidadeEffective" class="attr-effective" hidden></div>
+          <button type="button" class="attr-roll-btn" data-roll-attr="habilidade">🎲 Testar</button>
+        </article>
+      </div>
+
+      <!-- Equipamento Essencial -->
+      <article class="framed-card essential-card">
+        <div class="card-header">
+          <h2 class="card-title">EQUIPAMENTO ESSENCIAL</h2>
+          <span class="badge-fixed">FIXOS</span>
+        </div>
+        <ul id="essentialList" class="essential-list"></ul>
+      </article>
+    </section>
+
+    <!-- Inventory Action Strip -->
+    <section class="inventory-toolbar" id="section-itens">
+      <button type="button" id="btnOpenCatalog" class="primary-action-btn">
+        <span>🏰</span>
+        <span>Covil &amp; Catálogo do Arsenal</span>
+      </button>
+      <button type="button" id="btnQuickAddItem" class="secondary-action-btn">
+        <span>＋</span>
+        <span>Novo Item</span>
+      </button>
+    </section>
+
+    <!-- Itens Equipados -->
+    <section class="framed-card inventory-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">ITENS EQUIPADOS</h2>
+          <span id="equippedCount" class="count-pill">0</span>
+        </div>
+        <button type="button" class="mini-btn" data-add-location="equipped">+ Equipar</button>
+      </div>
+      <div id="equippedList" class="item-list"></div>
+    </section>
+
+    <!-- Itens da Algibeira -->
+    <section class="framed-card inventory-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">ITENS DA ALGIBEIRA</h2>
+          <span id="algibeiraCount" class="count-pill">0</span>
+        </div>
+        <button type="button" class="mini-btn" data-add-location="algibeira">+ Guardar</button>
+      </div>
+      <div id="algibeiraList" class="item-list"></div>
+    </section>
+
+    <!-- Bônus Temporários e Permanentes -->
+    <section class="framed-card bonus-card" id="section-bonus">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">BÔNUS TEMPORÁRIOS E PERMANENTES</h2>
+          <span id="bonusCount" class="count-pill">0</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btnClearTempBonuses" class="mini-btn danger-ghost" title="Remover todos os bônus temporários">Limpar Temp.</button>
+          <button type="button" id="btnAddBonus" class="mini-btn">+ Bônus</button>
+        </div>
+      </div>
+      <div id="bonusList" class="bonus-list"></div>
+    </section>
+
+    <!-- Errata Footer (Faithful to the printed sheet) -->
+    <footer class="errata-box">
+      <div class="errata-title">ERRATA OFICIAL</div>
+      <p class="errata-text">Referência 38: os ♥ do Tiranossauro Colossal são <strong>35</strong>.</p>
+    </footer>
+  </main>
+
+  <!-- Mobile Bottom Navigation Dock -->
+  <nav class="bottom-dock" aria-label="Navegação rápida">
+    <button type="button" class="dock-btn active" data-nav="ficha">
+      <span class="dock-icon">📜</span>
+      <span class="dock-label">Ficha</span>
+    </button>
+    <button type="button" class="dock-btn" data-nav="itens">
+      <span class="dock-icon">⚔️</span>
+      <span class="dock-label">Itens</span>
+    </button>
+    <button type="button" class="dock-btn" id="dockCatalog">
+      <span class="dock-icon">🏰</span>
+      <span class="dock-label">Arsenal</span>
+    </button>
+    <button type="button" class="dock-btn" id="dockDice">
+      <span class="dock-icon">🎲</span>
+      <span class="dock-label">Dados</span>
+    </button>
+    <button type="button" class="dock-btn" id="dockRef">
+      <span class="dock-icon">🔖</span>
+      <span class="dock-label">Ref.</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Covil & Catálogo do Arsenal Modal -->
+  <div id="modalCatalog" class="modal-backdrop" hidden>
+    <div class="modal-sheet modal-tall" role="dialog" aria-modal="true" aria-labelledby="catalogTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="catalogTitle" class="modal-title">🏰 Covil &amp; Catálogo</h3>
+          <p class="modal-subtitle">Escolha itens iniciais ou desbloqueie relíquias adquiridas na jornada.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="modalCatalog" aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="catalog-tabs">
+        <button type="button" class="tab-btn active" data-catalog-tab="iniciais">Iniciais / Covil</button>
+        <button type="button" class="tab-btn" data-catalog-tab="desbloqueaveis">🔒 Adquiríveis</button>
+        <button type="button" class="tab-btn" data-catalog-tab="todos">Todos</button>
+      </div>
+
+      <div class="catalog-search-bar">
+        <input id="catalogSearch" type="search" placeholder="Buscar item no Arsenal..." autocomplete="off" />
+        <button type="button" id="btnCatalogAddNew" class="mini-btn primary">+ Novo</button>
+      </div>
+
+      <div id="catalogList" class="modal-body catalog-list"></div>
+
+      <div class="modal-footer-note">
+        Dica: adicione itens exatos do seu livro usando <strong>+ Novo</strong> e marque se são <em>Iniciais</em> ou <em>Só após adquirir</em>.
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Add / Edit Item Modal -->
+  <div id="modalItemForm" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="itemFormTitle">
+      <div class="modal-header">
+        <h3 id="itemFormTitle" class="modal-title">Novo Item</h3>
+        <button type="button" class="modal-close" data-close-modal="modalItemForm" aria-label="Fechar">✕</button>
+      </div>
+      <form id="itemForm" class="modal-body form-stack">
+        <input type="hidden" id="itemId" />
+        <label class="field">
+          <span>Nome do Item *</span>
+          <input id="itemName" type="text" required placeholder="Ex: Poção de Cura, Espada Vorpal..." />
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Onde guardar</span>
+            <select id="itemLocation">
+              <option value="equipped">⚔️ Itens Equipados</option>
+              <option value="algibeira">🎒 Itens da Algibeira</option>
+              <option value="covil">🏰 Covil (Disponível)</option>
+              <option value="locked">🔒 Bloqueado (Adquirir)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Origem</span>
+            <select id="itemOrigin">
+              <option value="inicial">Item Inicial</option>
+              <option value="adquirido">Adquirível na Jornada</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Custo em PM (opcional)</span>
+            <input id="itemPmCost" type="number" inputmode="numeric" min="0" max="99" placeholder="0" />
+          </label>
+          <label class="field">
+            <span>Usos / Cargas (opcional)</span>
+            <input id="itemUses" type="number" inputmode="numeric" min="0" max="99" placeholder="∞" />
+          </label>
+        </div>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Bônus Força (se equipado)</span>
+            <input id="itemBonusForca" type="number" inputmode="numeric" min="-20" max="20" placeholder="0" />
+          </label>
+          <label class="field">
+            <span>Bônus Habilidade (se equip.)</span>
+            <input id="itemBonusHabilidade" type="number" inputmode="numeric" min="-20" max="20" placeholder="0" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Efeito / Notas do livro</span>
+          <textarea id="itemEffect" rows="3" placeholder="Ex: +2 em testes de ataque, cura 10 PV, referência 142..."></textarea>
+        </label>
+
+        <div class="form-actions">
+          <button type="button" id="btnDeleteItem" class="btn-danger" hidden>Excluir</button>
+          <button type="submit" class="btn-primary-full">Salvar Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Add / Edit Bonus Modal -->
+  <div id="modalBonusForm" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="bonusFormTitle">
+      <div class="modal-header">
+        <h3 id="bonusFormTitle" class="modal-title">Novo Bônus</h3>
+        <button type="button" class="modal-close" data-close-modal="modalBonusForm" aria-label="Fechar">✕</button>
+      </div>
+      <form id="bonusForm" class="modal-body form-stack">
+        <input type="hidden" id="bonusId" />
+        <label class="field">
+          <span>Descrição do Bônus *</span>
+          <input id="bonusName" type="text" required placeholder="Ex: Bênção de Keenn (+2 Força)" />
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>Tipo</span>
+            <select id="bonusType">
+              <option value="temporario">⏳ Temporário</option>
+              <option value="permanente">⭐ Permanente</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Aplicar em atributo?</span>
+            <select id="bonusAttr">
+              <option value="none">Apenas anotação</option>
+              <option value="forca">Força</option>
+              <option value="habilidade">Habilidade</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" id="bonusValueWrap" hidden>
+          <span>Valor do modificador (ex: 2 ou -1)</span>
+          <input id="bonusValue" type="number" inputmode="numeric" min="-20" max="20" value="1" />
+        </label>
+        <div class="form-actions">
+          <button type="button" id="btnDeleteBonus" class="btn-danger" hidden>Excluir</button>
+          <button type="submit" class="btn-primary-full">Salvar Bônus</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Dice Roller & Quick Combat Modal -->
+  <div id="modalDice" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="diceTitle">
+      <div class="modal-header">
+        <h3 id="diceTitle" class="modal-title">🎲 Dados &amp; Combate</h3>
+        <button type="button" class="modal-close" data-close-modal="modalDice" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="dice-result-box" id="diceResultBox">
+          <div class="dice-total" id="diceTotal">—</div>
+          <div class="dice-detail" id="diceDetail">Toque em uma rolagem abaixo</div>
+        </div>
+
+        <div class="dice-buttons-grid">
+          <button type="button" class="dice-btn" data-dice="1d6">1d6</button>
+          <button type="button" class="dice-btn" data-dice="2d6">2d6</button>
+          <button type="button" class="dice-btn accent" data-dice="2d6+forca">2d6 + Força</button>
+          <button type="button" class="dice-btn accent" data-dice="2d6+habilidade">2d6 + Hab.</button>
+          <button type="button" class="dice-btn" data-dice="1d6+forca">1d6 + Força</button>
+          <button type="button" class="dice-btn" data-dice="1d6+habilidade">1d6 + Hab.</button>
+        </div>
+
+        <div class="enemy-tracker">
+          <div class="enemy-header">
+            <span class="enemy-label">⚔️ CONTADOR DE INIMIGO</span>
+            <button type="button" id="btnResetEnemy" class="mini-btn">Zerar</button>
+          </div>
+          <div class="enemy-row">
+            <input id="enemyName" type="text" placeholder="Nome do inimigo (ex: Tiranossauro)" />
+            <div class="enemy-hp-controls">
+              <button type="button" class="step-btn neg" data-enemy-delta="-5">-5</button>
+              <button type="button" class="step-btn neg" data-enemy-delta="-1">-1</button>
+              <input id="enemyHp" type="number" inputmode="numeric" min="0" max="999" value="20" aria-label="PV do Inimigo" />
+              <button type="button" class="step-btn pos" data-enemy-delta="1">+1</button>
+              <button type="button" class="step-btn pos" data-enemy-delta="5">+5</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="diceHistory" class="dice-history"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Reference Bookmark & Adventure Notes Modal -->
+  <div id="modalRef" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="refTitle">
+      <div class="modal-header">
+        <h3 id="refTitle" class="modal-title">🔖 Referência &amp; Diário</h3>
+        <button type="button" class="modal-close" data-close-modal="modalRef" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <label class="field">
+          <span>Referência Atual do Livro (Parágrafo #)</span>
+          <div class="ref-input-row">
+            <input id="inputRefNumber" type="number" inputmode="numeric" min="1" max="999" />
+            <button type="button" id="btnSaveRefHistory" class="mini-btn primary">Anotar Passo</button>
+          </div>
+        </label>
+        <div id="refPathChips" class="ref-chips"></div>
+        <label class="field">
+          <span>Anotações da Jornada (chaves, senhas, pistas)</span>
+          <textarea id="inputNotes" rows="5" placeholder="Anote pistas, nomes, referências importantes ou escolhas feitas..."></textarea>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Options / New Run / Backup Modal -->
+  <div id="modalMenu" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+      <div class="modal-header">
+        <h3 id="menuTitle" class="modal-title">⚙️ Opções da Ficha</h3>
+        <button type="button" class="modal-close" data-close-modal="modalMenu" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="menu-card">
+          <h4>🔄 Nova Jornada (Rejogada)</h4>
+          <p>Restaura PV e PM ao máximo, limpa bônus temporários e volta para a Referência 1, <strong>mantendo todos os itens já desbloqueados</strong>.</p>
+          <button type="button" id="btnNewRun" class="btn-primary-full">Iniciar Nova Jornada</button>
+        </div>
+
+        <div class="menu-card">
+          <h4>💾 Backup da Ficha</h4>
+          <p>Salve ou transfira sua ficha entre celular e computador.</p>
+          <div class="field-row">
+            <button type="button" id="btnExportJson" class="mini-btn primary">Exportar Backup</button>
+            <label class="mini-btn file-btn">
+              Importar Backup
+              <input id="inputImportJson" type="file" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+
+        <div class="menu-card danger-card">
+          <h4>⚠️ Resetar Tudo</h4>
+          <p>Apaga alterações e volta a ficha para o estado original de fábrica.</p>
+          <button type="button" id="btnFactoryReset" class="btn-danger-full">Resetar Ficha Completa</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Essential Equipment Notes Modal -->
+  <div id="modalEssential" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="essentialModalTitle">
+      <div class="modal-header">
+        <h3 id="essentialModalTitle" class="modal-title">Equipamento Essencial</h3>
+        <button type="button" class="modal-close" data-close-modal="modalEssential" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <input type="hidden" id="essentialKey" />
+        <label class="field">
+          <span>Anotações / Regras deste equipamento</span>
+          <textarea id="essentialNotes" rows="4" placeholder="Anote bônus, habilidades ou regras do livro para este equipamento..."></textarea>
+        </label>
+        <button type="button" id="btnSaveEssential" class="btn-primary-full">Salvar Anotação</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

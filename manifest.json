@@ -1,0 +1,17 @@
+{
+  "name": "Ficha de Arsenal — Deus da Guerra",
+  "short_name": "Arsenal",
+  "description": "Ficha interativa de Mestre Arsenal para o livro-jogo Deus da Guerra (Tormenta / Jambô).",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1c1816",
+  "theme_color": "#26201d",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
