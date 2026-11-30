@@ -219,8 +219,20 @@
     if (!client) return { error: 'Serviço de nuvem indisponível no momento.' };
     const { data, error } = await client.auth.signUp({ email, password });
     if (error) return { error: translateAuthError(error.message) };
-    const needsConfirmation = !data.session;
-    return { user: data.user, needsConfirmation };
+
+    // If Supabase didn't return a session (e.g. confirm email disabled or existing user), try instant login
+    if (!data.session) {
+      const loginRes = await client.auth.signInWithPassword({ email, password });
+      if (!loginRes.error && loginRes.data?.session) {
+        return { user: loginRes.data.user, needsConfirmation: false };
+      }
+      if (loginRes.error && loginRes.error.message.toLowerCase().includes('email not confirmed')) {
+        return { user: data.user, needsConfirmation: true };
+      }
+      return { error: translateAuthError(loginRes.error?.message || 'Não foi possível entrar automaticamente.') };
+    }
+
+    return { user: data.user, needsConfirmation: false };
   }
 
   async function signOut() {
