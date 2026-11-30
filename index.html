@@ -31,6 +31,11 @@
       </button>
     </div>
     <div class="topbar-right">
+      <button id="btnCloudAuth" class="pill-btn cloud-pill" type="button" title="Sincronizar ficha na nuvem">
+        <span id="cloudDot" class="cloud-dot" aria-hidden="true"></span>
+        <span>☁️</span>
+        <span id="cloudLabel">Entrar</span>
+      </button>
       <button id="btnThemeToggle" class="icon-btn" type="button" aria-label="Alternar tema Claro/Escuro" title="Alternar tema">
         <span id="themeIcon">🌙</span>
       </button>
@@ -551,10 +556,60 @@
     </div>
   </div>
 
+  <!-- 8. Cloud Sync / Auth Modal -->
+  <div id="modalAuth" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="authTitle" class="modal-title">☁️ Sincronização na Nuvem</h3>
+          <p class="modal-subtitle">Salve e acesse sua ficha automaticamente entre celular e PC.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="modalAuth" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <!-- Logged Out View -->
+        <div id="authLoggedOut" class="form-stack">
+          <div class="catalog-tabs auth-tabs">
+            <button type="button" class="tab-btn active" data-auth-mode="login">Entrar</button>
+            <button type="button" class="tab-btn" data-auth-mode="signup">Criar Conta</button>
+          </div>
+          <form id="authForm" class="form-stack">
+            <label class="field">
+              <span>E-mail</span>
+              <input id="authEmail" type="email" required autocomplete="email" placeholder="seu@email.com" />
+            </label>
+            <label class="field">
+              <span>Senha (mín. 6 caracteres)</span>
+              <input id="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="••••••" />
+            </label>
+            <div id="authMessage" class="auth-message" hidden></div>
+            <button type="submit" id="btnAuthSubmit" class="btn-primary-full">Entrar e Sincronizar</button>
+          </form>
+          <p class="section-hint" style="margin: 0;">Sem login, sua ficha continua funcionando normalmente salva só neste dispositivo.</p>
+        </div>
+
+        <!-- Logged In View -->
+        <div id="authLoggedIn" class="form-stack" hidden>
+          <div class="auth-account-box">
+            <div class="auth-email-label">CONTA CONECTADA</div>
+            <div id="authUserEmail" class="auth-email-value">—</div>
+            <div id="authSyncMeta" class="auth-sync-meta">Sincronização automática ativa</div>
+          </div>
+          <div class="field-row">
+            <button type="button" id="btnSyncNow" class="mini-btn primary" style="height: 42px;">🔄 Sincronizar Agora</button>
+            <button type="button" id="btnSignOut" class="btn-danger" style="height: 42px;">🚪 Sair</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="data.js"></script>
+  <script src="cloud.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

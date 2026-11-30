@@ -7,6 +7,7 @@
 
   let state = loadState();
   let activeCatalogTab = 'iniciais';
+  let authMode = 'login';
   let acquiredCollapsed = false;
   let diceHistoryList = [];
   let toastTimer = null;
@@ -23,11 +24,17 @@
     }
   }
 
-  function saveState() {
+  function saveState(skipCloud = false) {
+    if (!skipCloud) {
+      state.localUpdatedAt = new Date().toISOString();
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // ignore quota errors
+    }
+    if (!skipCloud && window.ArsenalCloud) {
+      window.ArsenalCloud.schedulePush(state);
     }
   }
 
@@ -1080,10 +1087,116 @@
         if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
+
+    // Cloud Auth modal & events
+    $('btnCloudAuth').addEventListener('click', () => {
+      $('authMessage').hidden = true;
+      openModal('modalAuth');
+    });
+
+    document.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        authMode = btn.dataset.authMode;
+        document.querySelectorAll('[data-auth-mode]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        $('btnAuthSubmit').textContent = authMode === 'signup' ? 'Criar Conta e Sincronizar' : 'Entrar e Sincronizar';
+        $('authPassword').setAttribute('autocomplete', authMode === 'signup' ? 'new-password' : 'current-password');
+        $('authMessage').hidden = true;
+      });
+    });
+
+    $('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!window.ArsenalCloud) return;
+
+      const email = $('authEmail').value.trim();
+      const password = $('authPassword').value;
+      const submitBtn = $('btnAuthSubmit');
+      const msgEl = $('authMessage');
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Aguarde...';
+      msgEl.hidden = true;
+
+      const res = authMode === 'signup'
+        ? await window.ArsenalCloud.signUp(email, password)
+        : await window.ArsenalCloud.signIn(email, password);
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = authMode === 'signup' ? 'Criar Conta e Sincronizar' : 'Entrar e Sincronizar';
+
+      if (res.error) {
+        msgEl.textContent = res.error;
+        msgEl.className = 'auth-message error';
+        msgEl.hidden = false;
+        return;
+      }
+
+      if (res.needsConfirmation) {
+        msgEl.textContent = 'Conta criada! Verifique seu e-mail para confirmar o cadastro e depois clique em Entrar.';
+        msgEl.className = 'auth-message success';
+        msgEl.hidden = false;
+        return;
+      }
+
+      $('authPassword').value = '';
+      closeModal('modalAuth');
+    });
+
+    $('btnSyncNow').addEventListener('click', async () => {
+      if (!window.ArsenalCloud) return;
+      await window.ArsenalCloud.pushToCloud(state);
+      showToast('☁️ Ficha sincronizada agora!');
+    });
+
+    $('btnSignOut').addEventListener('click', async () => {
+      if (!window.ArsenalCloud) return;
+      await window.ArsenalCloud.signOut();
+      closeModal('modalAuth');
+    });
+  }
+
+  function updateCloudUI({ status, label, user, lastSyncedAt }) {
+    const dot = $('cloudDot');
+    const lbl = $('cloudLabel');
+    dot.className = 'cloud-dot';
+
+    if (status === 'synced') dot.classList.add('synced');
+    else if (status === 'syncing') dot.classList.add('syncing');
+    else if (status === 'error' || status === 'offline') dot.classList.add('error');
+
+    lbl.textContent = label || 'Entrar';
+
+    const loggedOutEl = $('authLoggedOut');
+    const loggedInEl = $('authLoggedIn');
+    if (user) {
+      loggedOutEl.hidden = true;
+      loggedInEl.hidden = false;
+      $('authUserEmail').textContent = user.email || 'Usuário conectado';
+      $('authSyncMeta').textContent = lastSyncedAt
+        ? `Sincronizado às ${lastSyncedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+        : 'Sincronização automática ativa';
+    } else {
+      loggedOutEl.hidden = false;
+      loggedInEl.hidden = true;
+    }
   }
 
   // ---------- Init ----------
   renderTacticsLegend();
   bindEvents();
   renderAll();
+
+  if (window.ArsenalCloud) {
+    window.ArsenalCloud.init({
+      getState: () => state,
+      applyCloudState: (cloudData) => {
+        state = { ...createDefaultState(), ...cloudData };
+        saveState(true);
+        renderAll();
+      },
+      onStatusChange: updateCloudUI,
+      onToast: showToast
+    });
+  }
 })();
